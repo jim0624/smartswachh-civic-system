@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartSwachh | National Civic AI OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --green:#22c55e; --green-dark:#15803d; --green-deep:#052e16;
+            --slate:#0f172a; --accent:#bef264; --warn:#f97316;
+            --danger:#ef4444; --surface:#f0fdf4;
+        }
+        *{box-sizing:border-box;margin:0;padding:0;}
+        body{font-family:'DM Sans',sans-serif;background:#f0fdf4;color:var(--slate);min-height:100vh;}
+        .mono{font-family:'DM Mono',monospace;}
+
+        /* LOGIN */
+        #auth-overlay{position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#052e16 0%,#064e3b 60%,#134e4a 100%);display:flex;align-items:center;justify-content:center;padding:1.5rem;}
+        .login-card{background:#fff;width:100%;max-width:420px;border-radius:2.5rem;padding:2.5rem;box-shadow:0 32px 80px rgba(0,0,0,0.35);}
+        .login-input{width:100%;padding:14px 18px;background:#f8fafc;border:2px solid transparent;border-radius:14px;font-size:0.95rem;font-family:inherit;font-weight:600;outline:none;transition:border-color 0.2s;}
+        .login-input:focus{border-color:var(--accent);}
+        .login-btn{width:100%;padding:16px;background:var(--green-deep);color:white;border:none;border-radius:14px;font-size:1rem;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:0.05em;transition:background 0.2s;font-family:inherit;}
+        .login-btn:hover{background:#000;}
+
+        /* NAV */
+        .topnav{background:var(--green-deep);border-bottom:2px solid #15803d;position:sticky;top:0;z-index:500;}
+        .brand{font-size:1.25rem;font-weight:800;color:var(--accent);letter-spacing:-0.3px;}
+        .tab-pill{display:flex;background:rgba(255,255,255,0.08);border-radius:999px;padding:4px;gap:4px;}
+        .tab-btn{padding:6px 16px;border-radius:999px;font-size:0.78rem;font-weight:700;cursor:pointer;border:none;transition:all 0.2s;color:#86efac;background:transparent;white-space:nowrap;font-family:inherit;}
+        .tab-btn.active{background:var(--accent);color:var(--green-deep);}
+        @keyframes pulseGps{0%,100%{opacity:.5}50%{opacity:1}}
+        .gps-dot{animation:pulseGps 1.5s ease infinite;}
+
+        /* CARDS */
+        .stat-card{background:#fff;border-radius:16px;padding:1.25rem 1.5rem;display:flex;align-items:center;gap:1rem;border:1px solid #dcfce7;box-shadow:0 1px 4px rgba(0,0,0,0.04);}
+        .stat-icon{border-radius:12px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;}
+        .stat-num{font-size:1.8rem;font-weight:800;line-height:1;}
+        .stat-label{font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;margin-bottom:2px;}
+        .card{background:#fff;border:1px solid #dcfce7;border-radius:1.5rem;padding:1.5rem;box-shadow:0 2px 12px rgba(0,0,0,0.04);}
+
+        /* BADGE / TABLE */
+        .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}
+        .data-table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+        .data-table th{padding:12px 16px;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;text-align:left;}
+        .data-table td{padding:13px 16px;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
+        .data-table tr:hover td{background:#f0fdf4;}
+
+        /* USER */
+        .report-card{background:#fff;border:1px solid #dcfce7;border-radius:16px;padding:1rem 1.25rem;transition:box-shadow 0.2s;}
+        .report-card:hover{box-shadow:0 4px 16px rgba(34,197,94,0.1);}
+        .report-card.high{border-left:4px solid var(--danger);}
+        .wallet-card{background:linear-gradient(135deg,var(--green-deep) 0%,#064e3b 100%);border-radius:1.75rem;padding:2rem;color:white;position:relative;overflow:hidden;}
+
+        /* SCAN */
+        .scan-card{background:#fff;border-radius:2rem;padding:2rem;border:1px solid #dcfce7;box-shadow:0 4px 24px rgba(0,0,0,0.06);}
+        .upload-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2.5px dashed #86efac;border-radius:1.5rem;height:180px;cursor:pointer;transition:all 0.2s;}
+        .upload-zone:hover{background:#f0fdf4;border-color:var(--green);}
+        .submit-btn{width:100%;padding:1rem;border-radius:1rem;font-weight:800;font-size:1rem;border:none;cursor:pointer;transition:all 0.2s;background:#e2e8f0;color:#94a3b8;font-family:inherit;}
+        .submit-btn.ready{background:var(--green);color:white;box-shadow:0 4px 16px rgba(34,197,94,0.3);}
+        .submit-btn.ready:hover{background:var(--green-dark);transform:translateY(-1px);}
+
+        /* MAP */
+        #map{height:360px;border-radius:1.5rem;border:2px solid #bbf7d0;}
+
+        /* SOS */
+        #sos-modal{position:fixed;inset:0;z-index:8000;display:flex;align-items:center;justify-content:center;background:rgba(69,10,10,0.88);backdrop-filter:blur(12px);}
+        @keyframes pulseRed{0%{box-shadow:0 0 0 0 rgba(239,68,68,0.7)}70%{box-shadow:0 0 0 16px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+        .sos-pulse{animation:pulseRed 2s infinite;}
+
+        /* FLEET */
+        .truck-card{display:flex;align-items:center;gap:1rem;padding:1rem 1.25rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;transition:background 0.2s;}
+        .truck-card:hover{background:#f0fdf4;}
+        .truck-icon{width:44px;height:44px;background:white;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:var(--green-deep);box-shadow:0 1px 4px rgba(0,0,0,0.08);flex-shrink:0;}
+
+        /* SECURITY */
+        .sec-input{width:100%;padding:13px 16px;background:#f8fafc;border:2px solid #e2e8f0;border-radius:12px;font-size:0.9rem;font-family:inherit;font-weight:600;outline:none;transition:border-color 0.2s;}
+        .sec-input:focus{border-color:var(--accent);}
+        .audit-row{display:grid;grid-template-columns:1.3fr 1.2fr 1.2fr;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:0.78rem;}
+
+        /* MISC */
+        @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .fade-up{animation:fadeUp 0.3s ease both;}
+        @keyframes glow{0%,100%{opacity:.6}50%{opacity:1}}
+        .pulse-slow{animation:glow 2s ease infinite;}
+        .hidden{display:none!important;}
+        ::-webkit-scrollbar{width:6px;height:6px;}
+        ::-webkit-scrollbar-track{background:#f1f5f9;}
+        ::-webkit-scrollbar-thumb{background:#bbf7d0;border-radius:99px;}
+        .panel{max-width:72rem;margin:0 auto;padding:1.5rem 1rem;display:flex;flex-direction:column;gap:1.5rem;}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;}
+        .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.25rem;}
+        .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;}
+        @media(max-width:700px){.grid2,.grid3{grid-template-columns:1fr;}.wallet-wide{grid-column:span 1!important;}}
+    </style>
+</head>
+<body>
+
+<!-- ═══ LOGIN ═══ -->
+<div id="auth-overlay">
+    <div class="login-card">
+        <div style="text-align:center;margin-bottom:2rem;">
+            <div style="background:var(--accent);width:72px;height:72px;border-radius:20px;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;box-shadow:0 8px 24px rgba(190,242,100,0.4);">
+                <i class="fa-solid fa-shield-halved" style="color:var(--green-deep);font-size:2rem;"></i>
+            </div>
+            <h2 style="font-size:1.75rem;font-weight:800;color:var(--green-deep);">Portal Access</h2>
+            <p style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#94a3b8;margin-top:4px;">National Swachh Bharat Gateway</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+            <input type="text"     id="login-user" class="login-input" placeholder="Username or Email">
+            <input type="password" id="login-pass" class="login-input" placeholder="Password">
+            <button class="login-btn" onclick="handleLogin()" style="margin-top:4px;">Verify Identity</button>
+        </div>
+        <div style="margin-top:1.25rem;padding:1rem 1.25rem;background:#f8fafc;border-radius:14px;border:1px solid #e2e8f0;">
+            <p style="font-size:0.68rem;font-weight:800;text-transform:uppercase;color:#94a3b8;margin-bottom:6px;">Demo Credentials</p>
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;">
+                <span style="color:var(--green-deep);">Citizen: <span class="mono">user / 1234</span></span>
+                <span style="color:#7c3aed;">Admin: <span class="mono">admin / admin123</span></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ NAV ═══ -->
+<nav class="topnav px-5 py-3" id="main-nav" style="display:none;">
+    <div style="max-width:72rem;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <div style="background:var(--accent);border-radius:10px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="fa-solid fa-leaf" style="color:var(--green-deep);font-size:1rem;"></i>
+            </div>
+            <span class="brand">SmartSwachh</span>
+            <span class="mono" style="font-size:0.62rem;color:#4ade80;background:rgba(74,222,128,0.12);padding:2px 8px;border-radius:4px;">CIVIC AI</span>
+            <div id="gps-badge" style="display:none;align-items:center;gap:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:999px;padding:4px 12px;">
+                <span class="gps-dot" style="width:7px;height:7px;border-radius:50%;background:#4ade80;display:inline-block;"></span>
+                <span style="font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#86efac;">Live GPS</span>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="color:#4ade80;font-size:0.78rem;font-weight:700;display:flex;align-items:center;gap:6px;">
+                <i class="fa-solid fa-wind"></i><span id="total-co2-val">120.5</span> kg CO₂ Saved
+            </div>
+            <div class="tab-pill" id="nav-tab-pill"></div>
+            <button onclick="toggleSOS(true)" class="sos-pulse" style="background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;padding:6px 14px;border-radius:999px;font-size:0.78rem;font-weight:700;cursor:pointer;">
+                <i class="fa-solid fa-triangle-exclamation" style="margin-right:4px;"></i>SOS
+            </button>
+            <button onclick="handleLogout()" style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.15);color:#86efac;padding:6px 12px;border-radius:999px;font-size:0.75rem;font-weight:700;cursor:pointer;font-family:inherit;">
+                <i class="fa-solid fa-right-from-bracket" style="margin-right:4px;"></i>Logout
+            </button>
+        </div>
+    </div>
+</nav>
+
+<!-- ═══ USER PANEL ═══ -->
+<div id="view-user" style="display:none;">
+<div class="panel fade-up">
+
+    <!-- Wallet + Leaderboard + SOS -->
+    <div style="display:grid;grid-template-columns:2fr 1fr auto;gap:1rem;align-items:stretch;">
+        <div class="wallet-card wallet-wide">
+            <p style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;opacity:0.6;">S-Coin Wallet</p>
+            <div style="display:flex;align-items:flex-end;gap:10px;margin-top:6px;">
+                <span id="civic-score" style="font-size:3.5rem;font-weight:800;line-height:1;">120</span>
+                <span style="color:var(--accent);font-weight:700;margin-bottom:8px;font-size:1.1rem;">S-COINS</span>
+            </div>
+            <p id="user-rank-label" style="font-size:0.82rem;color:var(--accent);font-weight:700;margin-top:8px;">Status: Rising Star</p>
+            <div style="background:rgba(255,255,255,0.1);height:6px;border-radius:99px;margin-top:14px;overflow:hidden;max-width:320px;">
+                <div id="xp-bar" style="height:100%;width:55%;background:var(--accent);border-radius:99px;transition:width 0.5s;"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h4 style="font-size:0.85rem;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+                <i class="fa-solid fa-trophy" style="color:#f59e0b;"></i> Leaderboard
+            </h4>
+            <div id="leaderboard-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <div class="sos-pulse" onclick="toggleSOS(true)" style="background:#dc2626;border-radius:1.5rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:white;cursor:pointer;min-width:120px;border:3px solid #ef4444;padding:1rem;">
+            <i class="fa-solid fa-radiation" style="font-size:2.2rem;"></i>
+            <span style="font-size:0.7rem;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;text-align:center;">Hazard<br>Alert</span>
+        </div>
+    </div>
+
+    <!-- AI Scan + Report Form -->
+    <div class="grid2">
+        <div class="scan-card">
+            <h3 style="font-size:1rem;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;">
+                <span style="background:#dcfce7;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--green-dark);flex-shrink:0;"><i class="fa-solid fa-camera-retro" style="font-size:0.85rem;"></i></span>
+                AI Waste Scanner
+            </h3>
+            <div id="photo-preview-grid" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px;min-height:0;"></div>
+            <div class="upload-zone">
+                <label for="file-upload" style="cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
+                    <i class="fa-solid fa-cloud-arrow-up" style="font-size:2rem;color:#86efac;"></i>
+                    <span style="font-weight:700;color:#64748b;font-size:0.85rem;">Drop photo or tap to scan</span>
+                    <span class="mono" style="font-size:0.68rem;color:#94a3b8;">Powered by MobileNet AI</span>
+                </label>
+                <input type="file" id="file-upload" style="display:none;" accept="image/*" onchange="handleImageUpload(event)">
+            </div>
+            <div id="ai-gauge" style="display:none;margin-top:1rem;padding:1rem 1.25rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:1rem;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                    <span id="ai-label-text" style="font-weight:800;font-size:0.82rem;color:#334155;text-transform:uppercase;letter-spacing:0.05em;">Analyzing…</span>
+                    <span id="ai-conf-text" style="font-weight:800;color:var(--green);font-size:0.88rem;">0%</span>
+                </div>
+                <div style="background:#e2e8f0;height:8px;border-radius:99px;overflow:hidden;">
+                    <div id="ai-conf-bar" style="height:100%;width:0%;background:var(--green);border-radius:99px;transition:width 0.8s;"></div>
+                </div>
+            </div>
+            <button onclick="triggerReviewModal()" id="submit-btn" class="submit-btn" disabled style="margin-top:1rem;">Verify &amp; Submit (+10 PTS)</button>
+        </div>
+
+        <div class="scan-card">
+            <h3 style="font-size:1rem;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;">
+                <span style="background:#dcfce7;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--green-dark);flex-shrink:0;"><i class="fa-solid fa-pen-to-square" style="font-size:0.85rem;"></i></span>
+                Manual Report
+            </h3>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <label style="font-size:0.75rem;font-weight:700;color:#475569;display:block;margin-bottom:5px;">Description</label>
+                    <textarea id="report-desc" rows="3" style="width:100%;border:1.5px solid #d1fae5;border-radius:12px;padding:12px;font-size:0.88rem;outline:none;font-family:inherit;resize:none;transition:border-color 0.2s;" placeholder="Describe the civic issue…" onfocus="this.style.borderColor='var(--green)'" onblur="this.style.borderColor='#d1fae5'"></textarea>
+                </div>
+                <div>
+                    <label style="font-size:0.75rem;font-weight:700;color:#475569;display:block;margin-bottom:5px;">Location</label>
+                    <div style="display:flex;gap:8px;">
+                        <input id="report-loc" type="text" style="flex:1;border:1.5px solid #d1fae5;border-radius:12px;padding:12px;font-size:0.88rem;outline:none;font-family:inherit;transition:border-color 0.2s;" placeholder="E.g., Rajpur Road, Dehradun" onfocus="this.style.borderColor='var(--green)'" onblur="this.style.borderColor='#d1fae5'">
+                        <button onclick="useGPSLocation()" style="background:#dcfce7;border:none;border-radius:12px;padding:0 16px;color:var(--green-dark);font-size:1rem;cursor:pointer;" title="Use GPS"><i class="fa-solid fa-location-dot"></i></button>
+                    </div>
+                </div>
+                <button onclick="submitReport()" style="background:var(--green-deep);color:white;border:none;border-radius:12px;padding:14px;font-weight:800;font-size:0.95rem;cursor:pointer;font-family:inherit;transition:background 0.2s;" onmouseover="this.style.background='var(--green)'" onmouseout="this.style.background='var(--green-deep)'">
+                    <i class="fa-solid fa-paper-plane" style="margin-right:8px;"></i>Submit Report (+10 PTS)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Eco + SOS Stream + Open Tasks -->
+    <div class="grid3">
+        <div style="background:linear-gradient(160deg,#166534,#064e3b);border-radius:1.5rem;padding:1.5rem;color:white;">
+            <p class="mono" style="font-size:0.62rem;color:#86efac;letter-spacing:0.1em;text-transform:uppercase;">Eco Impact</p>
+            <div style="font-size:2.2rem;font-weight:800;color:var(--accent);margin:6px 0;"><span id="co2-side">120.5</span> kg</div>
+            <p style="font-size:0.78rem;color:#86efac;">CO₂ saved through your reports</p>
+            <div style="margin-top:10px;font-size:0.75rem;color:#86efac;">
+                <i class="fa-solid fa-tree" style="margin-right:6px;"></i>Equivalent to planting <strong id="trees-equiv">6</strong> trees
+            </div>
+        </div>
+        <div class="card">
+            <h4 style="font-size:0.85rem;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+                <span class="pulse-slow" style="color:var(--danger);font-size:0.55rem;"><i class="fa-solid fa-circle"></i></span>Live SOS Stream
+            </h4>
+            <div id="sos-ticker" style="display:flex;flex-direction:column;gap:8px;max-height:160px;overflow-y:auto;">
+                <div style="font-size:0.78rem;color:#94a3b8;"><i class="fa-solid fa-satellite-dish" style="margin-right:6px;"></i>Monitoring India…</div>
+            </div>
+        </div>
+        <div class="card">
+            <h4 style="font-size:0.85rem;font-weight:800;margin-bottom:12px;">Open Tasks</h4>
+            <div id="user-reports" style="display:flex;flex-direction:column;gap:10px;max-height:260px;overflow-y:auto;"></div>
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <h2 style="font-size:1.4rem;font-weight:800;">Community Map — India</h2>
+            <div style="display:flex;gap:10px;font-size:0.7rem;font-weight:700;color:#64748b;background:#fff;padding:8px 14px;border-radius:12px;border:1px solid #e2e8f0;">
+                <span><i class="fa-solid fa-circle" style="color:#22c55e;"></i> Healthy</span>
+                <span><i class="fa-solid fa-circle" style="color:#f97316;"></i> Needs Cleanup</span>
+                <span class="pulse-slow"><i class="fa-solid fa-circle" style="color:#ef4444;"></i> SOS</span>
+            </div>
+        </div>
+        <div id="map" style="box-shadow:0 8px 32px rgba(0,0,0,0.1);"></div>
+    </div>
+</div>
+</div>
+
+<!-- ═══ ADMIN PANEL ═══ -->
+<div id="view-admin" style="display:none;">
+<div class="panel fade-up">
+
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+        <div>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <div style="background:var(--green-deep);border-radius:12px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    <i class="fa-solid fa-shield-halved" style="color:var(--accent);"></i>
+                </div>
+                <h2 style="font-size:1.75rem;font-weight:800;">City Command Center</h2>
+            </div>
+            <p style="color:#64748b;margin-top:4px;font-size:0.85rem;margin-left:50px;">India-wide civic operations · Real-time monitoring</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <span class="pulse-slow" style="color:#22c55e;font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+            <span style="font-size:0.78rem;font-weight:700;color:#64748b;">Live</span>
+            <button onclick="renderUI()" style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:8px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;color:#475569;font-family:inherit;"><i class="fa-solid fa-rotate-right" style="margin-right:6px;"></i>Refresh</button>
+            <button onclick="exportCSV()" style="background:var(--green-dark);border:none;border-radius:10px;padding:8px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;color:white;font-family:inherit;"><i class="fa-solid fa-download" style="margin-right:6px;"></i>Export CSV</button>
+        </div>
+    </div>
+
+    <!-- KPI Row 1 — Complaint Stats -->
+    <div class="grid4">
+        <div class="stat-card" style="border-top:3px solid #3b82f6;">
+            <div class="stat-icon" style="background:#eff6ff;color:#3b82f6;"><i class="fa-solid fa-inbox"></i></div>
+            <div><div class="stat-label">Total Reports</div><div class="stat-num" id="admin-total">0</div><div id="admin-today" style="font-size:0.68rem;color:#22c55e;font-weight:700;margin-top:2px;">+2 today</div></div>
+        </div>
+        <div class="stat-card" style="border-top:3px solid #22c55e;">
+            <div class="stat-icon" style="background:#f0fdf4;color:#22c55e;"><i class="fa-solid fa-circle-check"></i></div>
+            <div><div class="stat-label">Resolved</div><div class="stat-num" id="admin-resolved">0</div><div id="admin-rate" style="font-size:0.68rem;color:#64748b;font-weight:700;margin-top:2px;">0% rate</div></div>
+        </div>
+        <div class="stat-card" style="border-top:3px solid #f97316;">
+            <div class="stat-icon" style="background:#fff7ed;color:#f97316;"><i class="fa-solid fa-clock-rotate-left"></i></div>
+            <div><div class="stat-label">Pending</div><div class="stat-num" id="admin-pending">0</div><div style="font-size:0.68rem;color:#f97316;font-weight:700;margin-top:2px;">Needs action</div></div>
+        </div>
+        <div class="stat-card" style="border-top:3px solid #ef4444;">
+            <div class="stat-icon" style="background:#fef2f2;color:#ef4444;"><i class="fa-solid fa-fire"></i></div>
+            <div><div class="stat-label">High Priority</div><div class="stat-num" id="admin-high">0</div><div style="font-size:0.68rem;color:#ef4444;font-weight:700;margin-top:2px;">Urgent</div></div>
+        </div>
+    </div>
+
+    <!-- KPI Row 2 — Operations -->
+    <div class="grid4">
+        <div class="stat-card" style="border-top:3px solid #8b5cf6;">
+            <div class="stat-icon" style="background:#f5f3ff;color:#8b5cf6;"><i class="fa-solid fa-gauge-high"></i></div>
+            <div><div class="stat-label">Fleet Efficiency</div><div class="stat-num" style="color:#8b5cf6;">94.8%</div><div style="font-size:0.68rem;color:#64748b;font-weight:700;margin-top:2px;">Above target</div></div>
+        </div>
+        <div class="stat-card" style="border-top:3px solid #0891b2;">
+            <div class="stat-icon" style="background:#ecfeff;color:#0891b2;"><i class="fa-solid fa-weight-hanging"></i></div>
+            <div><div class="stat-label">Tonnage (24h)</div><div class="stat-num" style="color:#0891b2;">42.1T</div><div style="font-size:0.68rem;color:#64748b;font-weight:700;margin-top:2px;">Collected</div></div>
+        </div>
+        <div class="stat-card" style="border-top:3px solid #059669;">
+            <div class="stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fa-solid fa-people-group"></i></div>
+            <div><div class="stat-label">Workforce</div><div class="stat-num" style="color:#059669;">812</div><div style="font-size:0.68rem;color:#64748b;font-weight:700;margin-top:2px;">On duty today</div></div>
+        </div>
+        <div class="stat-card" style="border-top:3px solid #ef4444;">
+            <div class="stat-icon" style="background:#fef2f2;color:#ef4444;"><i class="fa-solid fa-tower-broadcast"></i></div>
+            <div><div class="stat-label">SOS Alerts</div><div class="stat-num" id="admin-sos-count" style="color:#ef4444;">03</div><div style="font-size:0.68rem;color:#ef4444;font-weight:700;margin-top:2px;">Active</div></div>
+        </div>
+    </div>
+
+    <!-- Mid: Resolution + Cities + Eco+Workers -->
+    <div class="grid3">
+        <div class="card">
+            <h4 style="font-weight:800;font-size:0.88rem;margin-bottom:1rem;">Resolution Progress</h4>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                <span style="font-size:0.75rem;font-weight:600;color:#64748b;">Overall Rate</span>
+                <span id="rate-pct" style="font-size:0.85rem;font-weight:800;color:var(--green);">0%</span>
+            </div>
+            <div style="background:#e2e8f0;height:10px;border-radius:99px;overflow:hidden;margin-bottom:1rem;">
+                <div id="rate-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#86efac);border-radius:99px;transition:width 0.6s;"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#f0fdf4;border-radius:10px;">
+                    <span style="font-size:0.75rem;font-weight:600;color:#166534;"><i class="fa-solid fa-circle-check" style="margin-right:5px;"></i>Resolved</span>
+                    <span id="res-count" style="font-weight:800;color:#166534;">0</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#fef9c3;border-radius:10px;">
+                    <span style="font-size:0.75rem;font-weight:600;color:#854d0e;"><i class="fa-solid fa-clock" style="margin-right:5px;"></i>In Progress</span>
+                    <span id="pend-count" style="font-weight:800;color:#854d0e;">0</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#fef2f2;border-radius:10px;">
+                    <span style="font-size:0.75rem;font-weight:600;color:#991b1b;"><i class="fa-solid fa-fire" style="margin-right:5px;"></i>High Priority</span>
+                    <span id="high-count" style="font-weight:800;color:#991b1b;">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h4 style="font-weight:800;font-size:0.88rem;margin-bottom:1rem;">Top Cities by Reports</h4>
+            <div id="city-breakdown" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+            <div style="background:linear-gradient(135deg,#052e16,#064e3b);border-radius:1.25rem;padding:1.25rem;color:white;">
+                <p class="mono" style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#86efac;margin-bottom:4px;">National Eco Impact</p>
+                <div style="font-size:1.8rem;font-weight:800;color:var(--accent);" id="admin-co2">120.5 <span style="font-size:0.9rem;color:#86efac;">kg CO₂</span></div>
+            </div>
+            <div class="card" style="flex:1;">
+                <h4 style="font-weight:800;font-size:0.85rem;margin-bottom:10px;">Field Workers</h4>
+                <div id="workers-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fleet + Notifications -->
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:1.25rem;">
+        <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                <h4 style="font-weight:800;font-size:0.88rem;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-truck" style="color:var(--green-dark);"></i> Active Deployment Fleet</h4>
+                <button onclick="optimizeRoutes()" style="background:var(--green-deep);color:var(--accent);border:none;border-radius:8px;padding:7px 14px;font-size:0.72rem;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:0.05em;font-family:inherit;">
+                    <i class="fa-solid fa-bolt" style="margin-right:5px;"></i>AI Router
+                </button>
+            </div>
+            <div id="fleet-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div class="card">
+            <h4 style="font-weight:800;font-size:0.88rem;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+                <i class="fa-solid fa-bell" style="color:#f59e0b;"></i> Command Alerts
+            </h4>
+            <div id="cmd-notifications" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+    </div>
+
+    <!-- Activity + Category -->
+    <div class="grid2">
+        <div class="card">
+            <h4 style="font-weight:800;font-size:0.88rem;margin-bottom:1rem;display:flex;align-items:center;gap:8px;">
+                <span class="pulse-slow" style="color:#ef4444;font-size:0.5rem;"><i class="fa-solid fa-circle"></i></span>Recent Activity
+            </h4>
+            <div id="activity-feed" style="display:flex;flex-direction:column;"></div>
+        </div>
+        <div class="card">
+            <h4 style="font-weight:800;font-size:0.88rem;margin-bottom:1rem;">Category Breakdown</h4>
+            <div id="category-chart" style="display:flex;flex-direction:column;gap:10px;"></div>
+            <canvas id="donut-canvas" width="180" height="180" style="display:block;margin:12px auto 0;"></canvas>
+        </div>
+    </div>
+
+    <!-- Complaint Table -->
+    <div style="background:#fff;border-radius:1.25rem;border:1px solid #dcfce7;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.04);">
+        <div style="padding:1.1rem 1.5rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <h3 style="font-weight:800;font-size:0.95rem;">Live Complaint Feed</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <select id="filter-status" onchange="renderUI()" style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.8rem;font-weight:600;color:#475569;background:#fff;cursor:pointer;font-family:inherit;">
+                    <option value="all">All Status</option><option value="Pending">Pending</option><option value="Resolved">Resolved</option>
+                </select>
+                <select id="filter-priority" onchange="renderUI()" style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.8rem;font-weight:600;color:#475569;background:#fff;cursor:pointer;font-family:inherit;">
+                    <option value="all">All Priority</option><option value="High">High</option><option value="Normal">Normal</option>
+                </select>
+            </div>
+        </div>
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead><tr><th>ID</th><th>Description</th><th>City / Location</th><th>Priority</th><th>Status</th><th>Assigned</th><th>Actions</th></tr></thead>
+                <tbody id="admin-table"></tbody>
+            </table>
+        </div>
+        <div id="table-footer" style="padding:10px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:0.75rem;color:#64748b;font-weight:600;"></div>
+    </div>
+
+</div>
+</div>
+
+<!-- ═══ SECURITY PANEL ═══ -->
+<div id="view-security" style="display:none;">
+<div class="panel fade-up">
+    <div>
+        <h2 style="font-size:1.75rem;font-weight:800;display:flex;align-items:center;gap:10px;">
+            <i class="fa-solid fa-fingerprint" style="color:var(--green-dark);"></i> Security Center
+        </h2>
+        <p style="color:#64748b;margin-top:4px;font-size:0.85rem;">Manage credentials, 2FA, and audit your access history.</p>
+    </div>
+
+    <div class="grid2">
+        <!-- Credentials + 2FA -->
+        <div class="card">
+            <h3 style="font-size:1rem;font-weight:800;margin-bottom:1.25rem;display:flex;align-items:center;gap:8px;">
+                <i class="fa-solid fa-lock" style="color:var(--green-dark);"></i> Credential Rotation
+            </h3>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <input type="password" class="sec-input" placeholder="Current Password" id="curr-pass">
+                <input type="password" class="sec-input" placeholder="New Password"     id="new-pass">
+                <input type="password" class="sec-input" placeholder="Confirm New Password" id="confirm-pass">
+                <button onclick="updatePassword()" style="background:var(--green-deep);color:white;border:none;border-radius:12px;padding:14px;font-weight:800;font-size:0.92rem;cursor:pointer;font-family:inherit;margin-top:4px;transition:background 0.2s;" onmouseover="this.style.background='var(--green)'" onmouseout="this.style.background='var(--green-deep)'">
+                    Update Security Key
+                </button>
+            </div>
+
+            <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #e2e8f0;">
+                <h4 style="font-size:0.9rem;font-weight:800;margin-bottom:1rem;">Multi-Factor Authentication</h4>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#f0fdf4;border-radius:12px;border:1px solid #bbf7d0;margin-bottom:12px;">
+                    <div>
+                        <p style="font-size:0.8rem;font-weight:800;color:#166534;">2FA Status: <span id="tfa-status-text">Armed</span></p>
+                        <p style="font-size:0.7rem;color:#4ade80;margin-top:2px;">Your account is protected</p>
+                    </div>
+                    <div id="tfa-track" onclick="toggle2FA()" style="width:48px;height:26px;background:#22c55e;border-radius:999px;display:flex;align-items:center;padding:3px;cursor:pointer;transition:background 0.2s;">
+                        <div id="tfa-toggle" style="width:20px;height:20px;background:white;border-radius:50%;transition:transform 0.2s;transform:translateX(22px);"></div>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <button onclick="showToast('SMS OTP sent to your registered number!')" style="padding:12px;background:#f8fafc;border:2px solid var(--accent);border-radius:12px;font-weight:800;font-size:0.75rem;text-transform:uppercase;cursor:pointer;font-family:inherit;">SMS OTP</button>
+                    <button onclick="showToast('Authenticator app linked!')" style="padding:12px;background:#f8fafc;border:2px solid #e2e8f0;border-radius:12px;font-weight:800;font-size:0.75rem;text-transform:uppercase;cursor:pointer;font-family:inherit;">Authenticator</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Audit + IP -->
+        <div style="display:flex;flex-direction:column;gap:1.25rem;">
+            <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                    <h3 style="font-size:1rem;font-weight:800;">Audit Trail</h3>
+                    <span class="pulse-slow" style="font-size:0.68rem;font-weight:800;color:#22c55e;text-transform:uppercase;letter-spacing:0.06em;">● Live Monitor</span>
+                </div>
+                <div style="margin-bottom:8px;">
+                    <div class="audit-row" style="font-size:0.68rem;font-weight:800;text-transform:uppercase;color:#94a3b8;border-bottom:2px solid #e2e8f0;">
+                        <span>Timestamp</span><span>Status</span><span>Node / IP</span>
+                    </div>
+                </div>
+                <div id="audit-log" style="display:flex;flex-direction:column;"></div>
+            </div>
+
+            <div class="card">
+                <h3 style="font-size:1rem;font-weight:800;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;">
+                    IP Whitelist
+                    <span style="font-size:0.65rem;background:#f1f5f9;padding:3px 10px;border-radius:99px;font-weight:700;color:#64748b;">Gatekeeper Active</span>
+                </h3>
+                <div id="ip-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+                <button onclick="addIPNode()" style="width:100%;padding:12px;background:var(--green-deep);color:white;border:none;border-radius:12px;font-weight:800;font-size:0.8rem;text-transform:uppercase;cursor:pointer;font-family:inherit;letter-spacing:0.05em;">
+                    <i class="fa-solid fa-plus" style="margin-right:6px;"></i>Add Trusted Node
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- ═══ SOS MODAL ═══ -->
+<div id="sos-modal" style="display:none;">
+    <div style="background:white;border-radius:2rem;width:100%;max-width:380px;padding:2.5rem;text-align:center;box-shadow:0 32px 64px rgba(0,0,0,0.4);">
+        <div class="sos-pulse" style="width:76px;height:76px;background:#fef2f2;color:#ef4444;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 1.5rem;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h2 style="font-size:1.8rem;font-weight:800;color:#ef4444;text-transform:uppercase;">Emergency</h2>
+        <p style="color:#64748b;margin-top:6px;font-size:0.85rem;">Dispatch immediate civic response team</p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:1.5rem;">
+            <button onclick="sendSOS('Sewer/Flood Overflow')" style="background:#ef4444;color:white;border:none;border-radius:14px;padding:14px;font-weight:800;font-size:0.9rem;cursor:pointer;font-family:inherit;">
+                <i class="fa-solid fa-water" style="margin-right:8px;"></i>Sewer / Flood Overflow
+            </button>
+            <button onclick="sendSOS('Hazardous Chemical Waste')" style="background:#f1f5f9;color:#334155;border:none;border-radius:14px;padding:14px;font-weight:800;font-size:0.9rem;cursor:pointer;font-family:inherit;">
+                <i class="fa-solid fa-biohazard" style="margin-right:8px;"></i>Hazardous Chemical
+            </button>
+            <button onclick="sendSOS('Illegal Dumping')" style="background:#f1f5f9;color:#334155;border:none;border-radius:14px;padding:14px;font-weight:800;font-size:0.9rem;cursor:pointer;font-family:inherit;">
+                <i class="fa-solid fa-trash" style="margin-right:8px;"></i>Illegal Dumping
+            </button>
+        </div>
+        <button onclick="toggleSOS(false)" style="margin-top:1.25rem;color:#94a3b8;background:none;border:none;cursor:pointer;font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;font-family:inherit;">Cancel</button>
+    </div>
+</div>
+
+<script>
+'use strict';
+
+// ═══ DATABASE ═══
+const DB = {
+    'user':            {pass:'1234',     role:'citizen'},
+    'admin':           {pass:'admin123', role:'officer'},
+    'user@swachh.in':  {pass:'1234',     role:'citizen'},
+    'admin@swachh.in': {pass:'admin123', role:'officer'},
+};
+
+const LEADERBOARD = [
+    {name:'Rahul M.', pts:2850, city:'Delhi'},
+    {name:'Priya S.', pts:2100, city:'Mumbai'},
+    {name:'Amit K.',  pts:1920, city:'Bengaluru'},
+    {name:'Sneha R.', pts:1640, city:'Pune'},
+    {name:'You',      pts:120,  city:'—', isYou:true},
+];
+
+const WORKERS = [
+    {name:'Rajesh Kumar',  zone:'North India',   status:'active',  assigned:2},
+    {name:'Priya Sharma',  zone:'West India',    status:'active',  assigned:3},
+    {name:'Anil Verma',    zone:'South India',   status:'busy',    assigned:4},
+    {name:'Sunita Devi',   zone:'East India',    status:'active',  assigned:1},
+    {name:'Mohammed Rafi', zone:'Central India', status:'offline', assigned:0},
+];
+
+const FLEET = [
+    {id:'MH-01-922', route:'Sector 4 Cleanup',       status:'On-Route',   capacity:88},
+    {id:'DL-09-410', route:'Yamuna Bank Clearance',   status:'On-Route',   capacity:64},
+    {id:'KA-05-331', route:'Koramangala Zone Alpha',  status:'Standby',    capacity:0},
+    {id:'TN-12-787', route:'Cooum River Emergency',   status:'On-Route',   capacity:95},
+    {id:'WB-03-210', route:'Salt Lake Maintenance',   status:'Maintenance',capacity:0},
+];
+
+const NOTIFICATIONS = [
+    {type:'danger', msg:'SOS signal near Cooum River, Chennai. Unit TN-12-787 dispatched.'},
+    {type:'warn',   msg:'Heavy rainfall alert: optimize drainage clearing in Sector 12 immediately.'},
+    {type:'info',   msg:'AI Router identified 3 new high-density waste clusters in Delhi NCR.'},
+    {type:'info',   msg:'Fleet efficiency up 2.3% this week. Tonnage target met ahead of schedule.'},
+];
+
+const AUDIT_LOG = [
+    {time:'Apr 18, 09:14 AM', status:'AUTH_SUCCESS',   node:'103.21.164.42', ok:true},
+    {time:'Apr 17, 11:52 PM', status:'FAILED_ATTEMPT', node:'45.128.232.11', ok:false},
+    {time:'Apr 17, 08:30 AM', status:'AUTH_SUCCESS',   node:'103.21.164.42', ok:true},
+    {time:'Apr 16, 06:10 PM', status:'LOGOUT',         node:'103.21.164.42', ok:true},
+];
+
+const CATEGORIES = [
+    {label:'Overflowing Bins', color:'#3b82f6', keywords:['bin','overflow','overflowing']},
+    {label:'Illegal Dumping',  color:'#f97316', keywords:['dump','illegal','pile','jars']},
+    {label:'Drain Blockage',   color:'#ef4444', keywords:['drain','drainage','blocking','block']},
+    {label:'River/Water Body', color:'#06b6d4', keywords:['river','ganga','creek','lake','nagar','backwater']},
+    {label:'Open Burning',     color:'#a855f7', keywords:['burn','burning','fire']},
+    {label:'Other',            color:'#94a3b8', keywords:[]},
+];
+
+// ═══ STATE ═══
+let currentUser   = null;
+let currentPoints = 120;
+let totalCO2      = 120.5;
+let tfModel       = null;
+let currentScans  = [];
+let userLocation  = null;
+let map           = null;
+let twoFAEnabled  = true;
+let sosAlertCount = 3;
+let ipWhitelist   = [
+    {ip:'103.21.164.42', label:'This Device',   trusted:true},
+    {ip:'192.168.1.1',   label:'Municipal HQ',  trusted:true},
+];
+let fleetOptimized = false;
+
+let complaints = [
+    {id:'C-1001', desc:'Overflowing bin near main market',        location:'Jhajra, Dehradun',      status:'Pending',  priority:'High'},
+    {id:'C-1002', desc:'Plastic waste pile dumped near park',     location:'Koramangala, Bengaluru', status:'Pending',  priority:'Normal'},
+    {id:'C-1003', desc:'Garbage blocking drainage system',        location:'Thane Creek, Mumbai',    status:'Resolved', priority:'High'},
+    {id:'C-1004', desc:'Illegal dumping on Gomti riverbank',      location:'Gomti Nagar, Lucknow',   status:'Pending',  priority:'High'},
+    {id:'C-1005', desc:'Open waste burning near residential area',location:'Salt Lake, Kolkata',     status:'Pending',  priority:'Normal'},
+    {id:'C-1006', desc:'Unsegregated waste at community bin',     location:'Karol Bagh, Delhi',      status:'Resolved', priority:'Normal'},
+    {id:'C-1007', desc:'Drain blocked by plastic bottles',        location:'Guindy, Chennai',        status:'Pending',  priority:'High'},
+];
+
+// ═══ LOGIN ═══
+function handleLogin() {
+    const id = document.getElementById('login-user').value.trim();
+    const pw = document.getElementById('login-pass').value;
+    const entry = DB[id];
+    if (!entry || entry.pass !== pw) {
+        showToast('Invalid credentials — please try again');
+        document.getElementById('login-pass').value = '';
+        return;
+    }
+    currentUser = {id, role: entry.role};
+    document.getElementById('auth-overlay').style.display = 'none';
+    document.getElementById('main-nav').style.display    = 'block';
+    const badge = document.getElementById('gps-badge');
+    badge.style.display = 'flex';
+
+    const pill = document.getElementById('nav-tab-pill');
+    if (entry.role === 'officer') {
+        pill.innerHTML =
+            '<button class="tab-btn" id="tb-user"     onclick="switchTab(\'user\')">My Panel</button>' +
+            '<button class="tab-btn" id="tb-admin"    onclick="switchTab(\'admin\')">Admin</button>' +
+            '<button class="tab-btn" id="tb-security" onclick="switchTab(\'security\')">Security</button>';
+        switchTab('admin');
+    } else {
+        pill.innerHTML =
+            '<button class="tab-btn" id="tb-user"     onclick="switchTab(\'user\')">My Panel</button>' +
+            '<button class="tab-btn" id="tb-security" onclick="switchTab(\'security\')">Security</button>';
+        switchTab('user');
+    }
+    initApp();
+}
+
+function handleLogout() {
+    currentUser = null;
+    document.getElementById('main-nav').style.display = 'none';
+    document.getElementById('auth-overlay').style.display = 'flex';
+    ['view-user','view-admin','view-security'].forEach(function(id) {
+        document.getElementById(id).style.display = 'none';
+    });
+    document.getElementById('login-pass').value = '';
+}
+
+// ═══ INIT ═══
+async function initApp() {
+    if (!map) {
+        map = L.map('map', {zoomControl:false}).setView([20.5937,78.9629],5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+        var spots = [
+            {ll:[28.6139,77.2090],t:'orange',l:'New Delhi — Yamuna Bank'},
+            {ll:[19.0760,72.8777],t:'green', l:'Mumbai — Bandra: Healthy'},
+            {ll:[19.2183,72.9781],t:'orange',l:'Mumbai — Thane Creek'},
+            {ll:[12.9716,77.5946],t:'green', l:'Bengaluru — Koramangala'},
+            {ll:[13.0827,80.2707],t:'red',   l:'Chennai — Cooum River: Critical'},
+            {ll:[22.5726,88.3639],t:'red',   l:'Kolkata — Ganga Ghat: Critical'},
+            {ll:[17.3850,78.4867],t:'orange',l:'Hyderabad — Hussain Sagar'},
+            {ll:[23.0225,72.5714],t:'green', l:'Ahmedabad — Sabarmati'},
+            {ll:[18.5204,73.8567],t:'orange',l:'Pune — Mula River'},
+            {ll:[26.8467,80.9462],t:'red',   l:'Lucknow — Gomti Nagar: Critical'},
+            {ll:[21.1458,79.0882],t:'green', l:'Nagpur — Futala Lake'},
+            {ll:[30.3165,78.0322],t:'orange',l:'Dehradun — Rispana River'},
+            {ll:[25.5941,85.1376],t:'red',   l:'Patna — Ganga Embankment: Critical'},
+            {ll:[15.2993,74.1240],t:'green', l:'Goa — Miramar Beach'},
+            {ll:[26.9124,75.7873],t:'orange',l:'Jaipur — Man Sagar Lake'},
+            {ll:[9.9312, 76.2673],t:'orange',l:'Kochi — Vembanad Backwaters'},
+        ];
+        spots.forEach(function(s) {
+            var c = s.t==='green'?'#22c55e':s.t==='orange'?'#f97316':'#ef4444';
+            L.circleMarker(s.ll,{color:c,fillColor:c,fillOpacity:0.75,radius:s.t==='red'?12:9,weight:2})
+             .addTo(map).bindPopup('<strong style="font-family:sans-serif;">'+s.l+'</strong>');
+        });
+    }
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function(pos) {
+            userLocation = [pos.coords.latitude, pos.coords.longitude];
+            L.circleMarker(userLocation,{color:'#052e16',fillColor:'#bef264',fillOpacity:1,radius:8,weight:3})
+             .addTo(map).bindPopup('Your Location');
+        }, function(){});
+    }
+    try { tfModel = await mobilenet.load(); } catch(e) {}
+    renderUI();
+}
+
+// ═══ TAB SWITCH ═══
+function switchTab(tab) {
+    ['user','admin','security'].forEach(function(t) {
+        var el  = document.getElementById('view-'+t);
+        var btn = document.getElementById('tb-'+t);
+        if (el)  el.style.display = (t===tab)?'block':'none';
+        if (btn) btn.classList.toggle('active', t===tab);
+    });
+    renderUI();
+    if (tab==='user' && map) setTimeout(function(){map.invalidateSize();},120);
+}
+
+// ═══ COMPLAINTS ═══
+function submitReport() {
+    var desc = document.getElementById('report-desc').value.trim();
+    var loc  = document.getElementById('report-loc').value.trim();
+    if (!desc || !loc) { showToast('Please fill in description and location'); return; }
+    var isHigh = ['overflow','blocking','drain','flood','toxic','burning','illegal'].some(function(k){return desc.toLowerCase().includes(k);});
+    complaints.unshift({id:'C-'+Math.floor(1000+Math.random()*9000), desc:desc, location:loc, status:'Pending', priority:isHigh?'High':'Normal'});
+    currentPoints += 10;
+    document.getElementById('report-desc').value = '';
+    document.getElementById('report-loc').value  = '';
+    renderUI();
+    showToast('Report submitted! +10 S-Coins');
+}
+
+function resolveComplaint(id) {
+    var c = complaints.find(function(c){return c.id===id;});
+    if (c) { c.status='Resolved'; currentPoints+=5; renderUI(); showToast('Resolved! +5 S-Coins'); }
+}
+
+function deleteComplaint(id) {
+    if (confirm('Delete this report permanently?')) {
+        complaints = complaints.filter(function(c){return c.id!==id;});
+        renderUI();
+    }
+}
+
+function useGPSLocation() {
+    if (userLocation) {
+        document.getElementById('report-loc').value = userLocation[0].toFixed(4)+'N, '+userLocation[1].toFixed(4)+'E';
+        showToast('GPS location applied');
+    } else {
+        showToast('GPS not yet available');
+    }
+}
+
+// ═══ AI SCAN ═══
+async function handleImageUpload(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    document.getElementById('ai-gauge').style.display     = 'block';
+    document.getElementById('ai-label-text').innerText    = 'Analyzing…';
+    document.getElementById('ai-conf-bar').style.width    = '0%';
+    var labels = ['Plastic Waste','Paper Waste','Organic Trash','Metal Scrap','Mixed Garbage'];
+    if (tfModel) {
+        var img = new Image();
+        img.src = url;
+        img.onload = async function() {
+            var preds = await tfModel.classify(img);
+            var best  = preds[0];
+            currentScans.push({id:Date.now(), label:best.className.split(',')[0], prob:Math.round(best.probability*100), url:url});
+            updateScanUI();
+        };
+    } else {
+        var label = labels[Math.floor(Math.random()*labels.length)];
+        var prob  = 55 + Math.floor(Math.random()*38);
+        currentScans.push({id:Date.now(), label:label, prob:prob, url:url});
+        updateScanUI();
+    }
+}
+
+function updateScanUI() {
+    document.getElementById('photo-preview-grid').innerHTML = currentScans.map(function(s) {
+        return '<div style="position:relative;min-width:90px;height:90px;border-radius:14px;overflow:hidden;border:2px solid #dcfce7;box-shadow:0 2px 8px rgba(0,0,0,0.1);">'
+             + '<img src="'+s.url+'" style="width:100%;height:100%;object-fit:cover;">'
+             + '<button onclick="removeScan('+s.id+')" style="position:absolute;top:4px;right:4px;background:#ef4444;color:white;border:none;width:22px;height:22px;border-radius:50%;font-size:0.75rem;cursor:pointer;">&times;</button>'
+             + '</div>';
+    }).join('');
+    var agg = getAggregate();
+    if (agg) {
+        document.getElementById('ai-label-text').innerText   = agg.label;
+        document.getElementById('ai-conf-text').innerText    = agg.confidence+'%';
+        document.getElementById('ai-conf-bar').style.width   = agg.confidence+'%';
+        var btn = document.getElementById('submit-btn');
+        if (agg.confidence>40) { btn.disabled=false; btn.classList.add('ready'); }
+    }
+}
+
+function removeScan(id) {
+    currentScans = currentScans.filter(function(s){return s.id!==id;});
+    if (!currentScans.length) {
+        document.getElementById('submit-btn').disabled = true;
+        document.getElementById('submit-btn').classList.remove('ready');
+        document.getElementById('ai-gauge').style.display = 'none';
+    }
+    updateScanUI();
+}
+
+function getAggregate() {
+    if (!currentScans.length) return null;
+    var totals = {};
+    currentScans.forEach(function(s){ totals[s.label]=(totals[s.label]||0)+s.prob; });
+    var best  = Object.keys(totals).reduce(function(a,b){return totals[a]>totals[b]?a:b;});
+    var count = currentScans.filter(function(s){return s.label===best;}).length;
+    return {label:best, confidence:Math.round(totals[best]/count)};
+}
+
+function triggerReviewModal() {
+    var agg = getAggregate();
+    if (!agg) return;
+    if (confirm('AI identifies: '+agg.label+' ('+agg.confidence+'% confidence)\n\nSubmit this report?')) {
+        var factors = {'Plastic Waste':1.5,'Metal Scrap':9.1,'Organic Trash':0.2,'Paper Waste':0.9};
+        totalCO2 = +(totalCO2+(factors[agg.label]||0.5)).toFixed(1);
+        currentPoints += 10;
+        complaints.unshift({id:'C-'+Math.floor(1000+Math.random()*9000), desc:'AI Scan: '+agg.label,
+            location: userLocation ? userLocation[0].toFixed(3)+'N, '+userLocation[1].toFixed(3)+'E' : 'GPS Pending',
+            status:'Pending', priority: agg.confidence>70?'High':'Normal'});
+        currentScans = [];
+        updateScanUI();
+        document.getElementById('ai-gauge').style.display = 'none';
+        document.getElementById('submit-btn').disabled = true;
+        document.getElementById('submit-btn').classList.remove('ready');
+        renderUI();
+        showToast('AI Report submitted! +10 S-Coins');
+    }
+}
+
+// ═══ SOS ═══
+function toggleSOS(show) {
+    document.getElementById('sos-modal').style.display = show ? 'flex' : 'none';
+}
+
+function sendSOS(type) {
+    toggleSOS(false);
+    sosAlertCount++;
+    var t = new Date().toLocaleTimeString();
+    var ticker = document.getElementById('sos-ticker');
+    ticker.insertAdjacentHTML('afterbegin',
+        '<div style="padding:10px 12px;background:#fef2f2;border-left:3px solid #ef4444;border-radius:8px;font-size:0.75rem;">'
+        +'<div style="font-weight:800;color:#ef4444;font-size:0.65rem;text-transform:uppercase;margin-bottom:2px;">ALERT '+t+'</div>'
+        +'<div style="font-weight:700;color:#7f1d1d;">'+type+' — Team Dispatched</div>'
+        +'</div>'
+    );
+    if (map) {
+        var lat = 8.5+Math.random()*29;
+        var lng = 68.5+Math.random()*29;
+        L.circle([lat,lng],{radius:40000,color:'#ef4444',fillColor:'#ef4444',fillOpacity:0.15,weight:2})
+         .addTo(map).bindPopup('<strong>CRITICAL: '+type+'</strong>').openPopup();
+    }
+    renderUI();
+    showToast('SOS Dispatched — Response team en route');
+}
+
+// ═══ FLEET ═══
+function optimizeRoutes() {
+    var list = document.getElementById('fleet-list');
+    list.insertAdjacentHTML('afterbegin',
+        '<div class="truck-card" style="background:#052e16;border-color:#166534;" data-ai="1">'
+        +'<div class="truck-icon" style="background:rgba(190,242,100,0.15);color:var(--accent);"><i class="fa-solid fa-bolt"></i></div>'
+        +'<div style="flex:1;">'
+        +'<div style="font-size:0.85rem;font-weight:800;color:var(--accent);">AI Optimized Route Alpha</div>'
+        +'<div style="font-size:0.72rem;color:#86efac;margin-top:2px;">12 clusters re-routed for max efficiency</div>'
+        +'</div>'
+        +'<span style="font-size:0.72rem;font-weight:800;color:#4ade80;background:rgba(74,222,128,0.1);padding:4px 10px;border-radius:99px;">LIVE</span>'
+        +'</div>'
+    );
+    showToast('AI Router activated — routes optimized!');
+}
+
+// ═══ SECURITY ═══
+function updatePassword() {
+    var curr = document.getElementById('curr-pass').value;
+    var nw   = document.getElementById('new-pass').value;
+    var conf = document.getElementById('confirm-pass').value;
+    if (!curr||!nw) { showToast('Please fill all fields'); return; }
+    if (nw!==conf)  { showToast('Passwords do not match'); return; }
+    ['curr-pass','new-pass','confirm-pass'].forEach(function(id){ document.getElementById(id).value=''; });
+    showToast('Password updated successfully!');
+}
+
+function toggle2FA() {
+    twoFAEnabled = !twoFAEnabled;
+    var track  = document.getElementById('tfa-track');
+    var toggle = document.getElementById('tfa-toggle');
+    var text   = document.getElementById('tfa-status-text');
+    track.style.background    = twoFAEnabled ? '#22c55e' : '#e2e8f0';
+    toggle.style.transform    = twoFAEnabled ? 'translateX(22px)' : 'translateX(0)';
+    text.innerText            = twoFAEnabled ? 'Armed' : 'Disabled';
+    showToast('2FA '+(twoFAEnabled?'enabled':'disabled'));
+}
+
+function addIPNode() {
+    var ip    = prompt('Enter IP address to whitelist:');
+    if (!ip) return;
+    var label = prompt('Label for this node:') || 'New Node';
+    ipWhitelist.push({ip:ip, label:label, trusted:true});
+    renderSecurity();
+    showToast('Node added: '+ip);
+}
+
+function revokeIP(ip) {
+    ipWhitelist = ipWhitelist.filter(function(n){return n.ip!==ip;});
+    renderSecurity();
+    showToast('Node revoked: '+ip);
+}
+
+function getCategory(desc) {
+    var d = desc.toLowerCase();
+    for (var i=0; i<CATEGORIES.length; i++) {
+        var cat = CATEGORIES[i];
+        if (cat.keywords.some(function(k){return d.includes(k);})) return cat;
+    }
+    return CATEGORIES[CATEGORIES.length-1];
+}
+
+function exportCSV() {
+    var rows = [['ID','Description','Location','Priority','Status']];
+    complaints.forEach(function(c){rows.push([c.id,'"'+c.desc+'"',c.location,c.priority,c.status]);});
+    var a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(function(r){return r.join(',');}).join('\n'));
+    a.download = 'smartswachh_reports.csv';
+    a.click();
+}
+
+// ═══ RENDER SECURITY ═══
+function renderSecurity() {
+    var auditEl = document.getElementById('audit-log');
+    if (auditEl) {
+        auditEl.innerHTML = AUDIT_LOG.map(function(r) {
+            return '<div class="audit-row">'
+                +'<span style="color:#64748b;font-size:0.75rem;">'+r.time+'</span>'
+                +'<span style="font-weight:800;color:'+(r.ok?'#16a34a':'#ef4444')+';">'+r.status+'</span>'
+                +'<span class="mono" style="font-size:0.72rem;color:#475569;">'+r.node+'</span>'
+                +'</div>';
+        }).join('');
+    }
+    var ipEl = document.getElementById('ip-list');
+    if (ipEl) {
+        ipEl.innerHTML = ipWhitelist.map(function(n) {
+            var isThis = n.ip==='103.21.164.42';
+            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border-radius:12px;border:1.5px solid '+(n.trusted?'var(--accent)':'#e2e8f0')+';">'
+                +'<span class="mono" style="font-size:0.78rem;font-weight:700;color:var(--green-deep);">'+n.ip+' <span style="font-weight:400;color:#94a3b8;">('+n.label+')</span></span>'
+                +(isThis
+                    ? '<i class="fa-solid fa-circle-check" style="color:#22c55e;font-size:0.9rem;"></i>'
+                    : '<button onclick="revokeIP(\''+n.ip+'\')" style="font-size:0.68rem;font-weight:800;color:#ef4444;background:none;border:none;cursor:pointer;text-transform:uppercase;font-family:inherit;">Revoke</button>')
+                +'</div>';
+        }).join('');
+    }
+}
+
+// ═══ RENDER UI ═══
+function renderUI() {
+    function set(id,v){var el=document.getElementById(id);if(el)el.innerText=v;}
+
+    // Shared
+    set('civic-score', currentPoints);
+    set('total-co2-val', totalCO2);
+    set('co2-side', totalCO2);
+    set('trees-equiv', Math.floor(totalCO2/21));
+
+    // Rank
+    var rankEl = document.getElementById('user-rank-label');
+    if (rankEl) {
+        var rank = currentPoints>1000?'Platinum Contributor':currentPoints>500?'Gold Agent':currentPoints>200?'Ambassador':'Rising Star';
+        rankEl.innerText = 'Status: '+rank;
+    }
+
+    // Leaderboard
+    var lbEl = document.getElementById('leaderboard-list');
+    if (lbEl) {
+        lbEl.innerHTML = LEADERBOARD.map(function(e,i) {
+            var medals = ['🥇','🥈','🥉'];
+            var you = e.isYou;
+            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;background:'+(you?'#f0fdf4':'transparent')+';">'
+                +'<span style="font-size:0.82rem;font-weight:'+(you?800:600)+';color:'+(you?'#166534':'#334155')+';">'
+                +(medals[i]||(i+1)+'.') +' '+e.name+'</span>'
+                +'<span style="font-size:0.78rem;font-weight:800;color:'+(you?'var(--green)':'#64748b')+';">'+e.pts.toLocaleString()+'</span>'
+                +'</div>';
+        }).join('');
+    }
+
+    // User tasks
+    var urEl = document.getElementById('user-reports');
+    if (urEl) {
+        urEl.innerHTML = complaints.map(function(c) {
+            var hp  = c.priority==='High'&&c.status!=='Resolved';
+            var bbg = c.status==='Resolved'?'#dcfce7':'#fef9c3';
+            var bc  = c.status==='Resolved'?'#166534':'#854d0e';
+            var btn = c.status!=='Resolved'
+                ? '<button onclick="resolveComplaint(\''+c.id+'\')" style="margin-top:8px;width:100%;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:8px;padding:7px;font-size:0.78rem;font-weight:700;cursor:pointer;font-family:inherit;"><i class="fa-solid fa-check" style="margin-right:4px;"></i>Mark Resolved (+5 PTS)</button>'
+                : '';
+            return '<div class="report-card '+(hp?'high':'')+'">'
+                +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">'
+                +'<span class="mono" style="font-size:0.65rem;color:#94a3b8;">'+c.id+'</span>'
+                +'<span class="badge" style="background:'+bbg+';color:'+bc+';">'+(c.status==='Resolved'?'✓ ':'')+c.status+'</span>'
+                +'</div>'
+                +'<p style="font-size:0.85rem;font-weight:700;color:#1e293b;">'+c.desc+'</p>'
+                +'<p style="font-size:0.73rem;color:#64748b;margin-top:4px;"><i class="fa-solid fa-location-dot" style="margin-right:4px;"></i>'+c.location+'</p>'
+                +btn+'</div>';
+        }).join('') || '<p style="font-size:0.82rem;color:#94a3b8;">No tasks available.</p>';
+    }
+
+    // Admin KPIs
+    var total    = complaints.length;
+    var resolved = complaints.filter(function(c){return c.status==='Resolved';}).length;
+    var pending  = total-resolved;
+    var high     = complaints.filter(function(c){return c.priority==='High'&&c.status!=='Resolved';}).length;
+    var rate     = total ? Math.round((resolved/total)*100) : 0;
+
+    set('admin-total',    total);
+    set('admin-resolved', resolved);
+    set('admin-pending',  pending);
+    set('admin-high',     high);
+    set('admin-rate',     rate+'% resolution rate');
+    set('rate-pct',       rate+'%');
+    set('res-count',      resolved);
+    set('pend-count',     pending);
+    set('high-count',     high);
+    set('admin-co2',      totalCO2+' kg CO\u2082');
+    set('admin-sos-count',String(sosAlertCount).padStart(2,'0'));
+
+    var rb = document.getElementById('rate-bar');
+    if (rb) rb.style.width = rate+'%';
+
+    // City breakdown
+    var cityEl = document.getElementById('city-breakdown');
+    if (cityEl) {
+        var cityMap = {};
+        complaints.forEach(function(c){var city=c.location.split(',').pop().trim(); cityMap[city]=(cityMap[city]||0)+1;});
+        var arr = Object.entries(cityMap).sort(function(a,b){return b[1]-a[1];}).slice(0,5);
+        var mx  = arr[0]?arr[0][1]:1;
+        cityEl.innerHTML = arr.map(function(e) {
+            return '<div><div style="display:flex;justify-content:space-between;margin-bottom:3px;">'
+                +'<span style="font-size:0.76rem;font-weight:600;color:#334155;">'+e[0]+'</span>'
+                +'<span style="font-size:0.76rem;font-weight:800;color:var(--green);">'+e[1]+'</span>'
+                +'</div><div style="background:#e2e8f0;height:6px;border-radius:99px;overflow:hidden;">'
+                +'<div style="height:100%;width:'+Math.round((e[1]/mx)*100)+'%;background:var(--green);border-radius:99px;"></div>'
+                +'</div></div>';
+        }).join('');
+    }
+
+    // Workers
+    var wEl = document.getElementById('workers-list');
+    if (wEl) {
+        wEl.innerHTML = WORKERS.map(function(w) {
+            var dot = w.status==='active'?'#22c55e':w.status==='busy'?'#f97316':'#94a3b8';
+            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9;">'
+                +'<div style="display:flex;align-items:center;gap:8px;">'
+                +'<div style="width:8px;height:8px;border-radius:50%;background:'+dot+';flex-shrink:0;"></div>'
+                +'<div><div style="font-size:0.8rem;font-weight:700;">'+w.name+'</div>'
+                +'<div style="font-size:0.68rem;color:#94a3b8;">'+w.zone+'</div></div>'
+                +'</div><span style="font-size:0.72rem;font-weight:700;color:#64748b;">'+w.assigned+' tasks</span>'
+                +'</div>';
+        }).join('');
+    }
+
+    // Fleet (only render static list once)
+    var fleetEl = document.getElementById('fleet-list');
+    if (fleetEl && !fleetEl.querySelector('[data-ai]') && !fleetEl.querySelector('.truck-card')) {
+        fleetEl.innerHTML = FLEET.map(function(f) {
+            var sc   = f.status==='On-Route'?'#22c55e':f.status==='Standby'?'#f97316':'#94a3b8';
+            var icon = f.status==='On-Route'?'fa-truck-moving':f.status==='Standby'?'fa-truck':'fa-wrench';
+            return '<div class="truck-card">'
+                +'<div class="truck-icon"><i class="fa-solid '+icon+'"></i></div>'
+                +'<div style="flex:1;">'
+                +'<div style="font-size:0.85rem;font-weight:800;">#'+f.id+'</div>'
+                +'<div style="font-size:0.72rem;color:#94a3b8;margin-top:2px;">'+f.route+'</div>'
+                +'</div>'
+                +'<div style="text-align:right;">'
+                +'<span style="font-size:0.7rem;font-weight:800;color:'+sc+';background:'+sc+'18;padding:3px 10px;border-radius:99px;display:block;">'+f.status+'</span>'
+                +(f.capacity?'<span style="font-size:0.68rem;color:#94a3b8;display:block;margin-top:3px;">'+f.capacity+'% cap</span>':'')
+                +'</div></div>';
+        }).join('');
+    }
+
+    // Notifications
+    var notifEl = document.getElementById('cmd-notifications');
+    if (notifEl && !notifEl.children.length) {
+        notifEl.innerHTML = NOTIFICATIONS.map(function(n) {
+            var bg = n.type==='danger'?'#fef2f2':n.type==='warn'?'#fffbeb':'#eff6ff';
+            var tc = n.type==='danger'?'#991b1b':n.type==='warn'?'#78350f':'#1e40af';
+            var ic = n.type==='danger'?'fa-circle-exclamation':n.type==='warn'?'fa-triangle-exclamation':'fa-circle-info';
+            return '<div style="padding:10px 12px;background:'+bg+';border-radius:10px;display:flex;gap:8px;align-items:flex-start;">'
+                +'<i class="fa-solid '+ic+'" style="color:'+tc+';font-size:0.75rem;margin-top:2px;flex-shrink:0;"></i>'
+                +'<p style="font-size:0.75rem;font-weight:600;color:'+tc+';line-height:1.4;">'+n.msg+'</p>'
+                +'</div>';
+        }).join('');
+    }
+
+    // Activity feed
+    var actEl = document.getElementById('activity-feed');
+    if (actEl) {
+        actEl.innerHTML = complaints.slice(0,8).map(function(c,i) {
+            var icon   = c.status==='Resolved'?'fa-circle-check':c.priority==='High'?'fa-fire':'fa-clock';
+            var icolor = c.status==='Resolved'?'#22c55e':c.priority==='High'?'#ef4444':'#f97316';
+            var mins   = (8-i)*7;
+            var ago    = mins<60 ? mins+'m ago' : Math.floor(mins/60)+'h ago';
+            return '<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #f8fafc;">'
+                +'<div style="width:26px;height:26px;border-radius:50%;background:'+icolor+'22;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
+                +'<i class="fa-solid '+icon+'" style="font-size:0.65rem;color:'+icolor+';"></i></div>'
+                +'<div style="flex:1;min-width:0;">'
+                +'<div style="font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+c.desc+'</div>'
+                +'<div style="font-size:0.7rem;color:#94a3b8;margin-top:1px;">'+c.location+' · '+ago+'</div>'
+                +'</div>'
+                +'<span class="badge" style="background:'+(c.status==='Resolved'?'#dcfce7':'#fef9c3')+';color:'+(c.status==='Resolved'?'#166534':'#854d0e')+';align-self:center;white-space:nowrap;">'+c.status+'</span>'
+                +'</div>';
+        }).join('');
+    }
+
+    // Category chart
+    var catEl = document.getElementById('category-chart');
+    if (catEl) {
+        var catMap = {};
+        complaints.forEach(function(c){var cat=getCategory(c.desc); catMap[cat.label]=(catMap[cat.label]||0)+1;});
+        var catTotal = complaints.length||1;
+        catEl.innerHTML = CATEGORIES.filter(function(cat){return catMap[cat.label];}).map(function(cat) {
+            var pct = Math.round(((catMap[cat.label]||0)/catTotal)*100);
+            return '<div><div style="display:flex;justify-content:space-between;margin-bottom:3px;">'
+                +'<span style="font-size:0.76rem;font-weight:600;color:#334155;">'+cat.label+'</span>'
+                +'<span style="font-size:0.76rem;font-weight:800;color:'+cat.color+';">'+pct+'%</span>'
+                +'</div><div style="background:#e2e8f0;height:7px;border-radius:99px;overflow:hidden;">'
+                +'<div style="height:100%;width:'+pct+'%;background:'+cat.color+';border-radius:99px;"></div>'
+                +'</div></div>';
+        }).join('');
+        drawDonut(catMap);
+    }
+
+    // Admin table
+    var sf = (document.getElementById('filter-status')  ||{}).value||'all';
+    var pf = (document.getElementById('filter-priority')||{}).value||'all';
+    var filtered = complaints.filter(function(c){ return (sf==='all'||c.status===sf)&&(pf==='all'||c.priority===pf); });
+    var atEl = document.getElementById('admin-table');
+    if (atEl) {
+        atEl.innerHTML = filtered.map(function(c) {
+            var priBg    = c.priority==='High'?'#fef2f2':'#f1f5f9';
+            var priColor = c.priority==='High'?'#ef4444':'#64748b';
+            var stBg     = c.status==='Resolved'?'#dcfce7':'#fef9c3';
+            var stColor  = c.status==='Resolved'?'#166534':'#854d0e';
+            var idx      = Math.abs(parseInt(c.id.replace('C-',''),10))%WORKERS.length;
+            var worker   = WORKERS[idx];
+            var rBtn     = c.status!=='Resolved'
+                ? '<button onclick="resolveComplaint(\''+c.id+'\')" style="background:none;border:none;color:#3b82f6;cursor:pointer;font-size:0.95rem;padding:4px;" title="Resolve"><i class="fa-solid fa-check-double"></i></button>'
+                : '<span style="width:28px;display:inline-block;"></span>';
+            return '<tr>'
+                +'<td><span class="mono" style="font-size:0.75rem;color:#94a3b8;">'+c.id+'</span></td>'
+                +'<td style="max-width:200px;"><span title="'+c.desc+'" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:0.83rem;">'+c.desc+'</span></td>'
+                +'<td style="font-size:0.8rem;color:#475569;font-weight:600;"><i class="fa-solid fa-location-dot" style="color:#94a3b8;margin-right:5px;"></i>'+c.location+'</td>'
+                +'<td><span class="badge" style="background:'+priBg+';color:'+priColor+';">'+(c.priority==='High'?'🔥 ':'')+c.priority+'</span></td>'
+                +'<td><span class="badge" style="background:'+stBg+';color:'+stColor+';">'+c.status+'</span></td>'
+                +'<td><div style="display:flex;align-items:center;gap:6px;">'
+                +'<div style="width:22px;height:22px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:0.6rem;font-weight:800;color:#475569;">'+worker.name[0]+'</div>'
+                +'<span style="font-size:0.76rem;color:#475569;">'+worker.name.split(' ')[0]+'</span>'
+                +'</div></td>'
+                +'<td style="display:flex;align-items:center;gap:4px;padding:13px 12px;">'
+                +rBtn
+                +'<button onclick="deleteComplaint(\''+c.id+'\')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:0.95rem;padding:4px;" title="Delete"><i class="fa-solid fa-trash-can"></i></button>'
+                +'</td></tr>';
+        }).join('') || '<tr><td colspan="7" style="text-align:center;padding:2rem;color:#94a3b8;">No records match the filter.</td></tr>';
+
+        var tfEl = document.getElementById('table-footer');
+        if (tfEl) tfEl.innerText = 'Showing '+filtered.length+' of '+complaints.length+' reports';
+    }
+
+    renderSecurity();
+}
+
+// ═══ DONUT ═══
+function drawDonut(catMap) {
+    var canvas = document.getElementById('donut-canvas');
+    if (!canvas) return;
+    var ctx   = canvas.getContext('2d');
+    ctx.clearRect(0,0,180,180);
+    var total = Object.values(catMap).reduce(function(a,b){return a+b;},0)||1;
+    var angle = -Math.PI/2;
+    CATEGORIES.forEach(function(cat) {
+        var cnt = catMap[cat.label]||0;
+        if (!cnt) return;
+        var slice = (cnt/total)*2*Math.PI;
+        ctx.beginPath(); ctx.moveTo(90,90);
+        ctx.arc(90,90,72,angle,angle+slice);
+        ctx.closePath(); ctx.fillStyle=cat.color; ctx.fill();
+        angle += slice;
+    });
+    ctx.beginPath(); ctx.arc(90,90,44,0,2*Math.PI);
+    ctx.fillStyle='#fff'; ctx.fill();
+    ctx.fillStyle='#1e293b';
+    ctx.font='bold 20px DM Sans,sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(total,90,86);
+    ctx.font='12px DM Sans,sans-serif';
+    ctx.fillStyle='#94a3b8';
+    ctx.fillText('reports',90,104);
+}
+
+// ═══ TOAST ═══
+function showToast(msg) {
+    var t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#052e16;color:#bef264;padding:12px 24px;border-radius:999px;font-weight:700;font-size:0.85rem;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,0.2);white-space:nowrap;animation:fadeUp 0.3s ease;font-family:DM Sans,sans-serif;';
+    t.innerText = msg;
+    document.body.appendChild(t);
+    setTimeout(function(){t.remove();}, 2600);
+}
+</script>
+</body>
+</html>
